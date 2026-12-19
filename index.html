@@ -1585,9 +1585,9 @@
       var a = Math.PI * 2 * i / n + Math.random() * 0.09;
       var sp = (1.5 + Math.random() * 3.8) * scale;
       parts.push({
-        x: x, y: y,
+        x: x, y: y, px: x, py: y,
         vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
-        life: 1, decay: 0.008 + Math.random() * 0.013,
+        life: 1, decay: 0.007 + Math.random() * 0.011,
         color: Math.random() < 0.72 ? base : COLORS[(Math.random() * COLORS.length) | 0],
         size: (1.1 + Math.random() * 1.9) * (scale > 1.2 ? 1.25 : 1)
       });
@@ -1602,7 +1602,8 @@
     ctx.globalCompositeOperation = 'lighter';
     for (var i = parts.length - 1; i >= 0; i--){
       var p = parts[i];
-      p.vy += 0.035; p.vx *= 0.986; p.vy *= 0.986;
+      p.px = p.x; p.py = p.y;
+      p.vy += 0.032; p.vx *= 0.988; p.vy *= 0.988;
       p.x += p.vx; p.y += p.vy;
       p.life -= p.decay;
       if (p.life <= 0){ parts.splice(i, 1); continue; }
@@ -1638,7 +1639,7 @@
     fw.style.opacity = '';
     fw.classList.add('on');
     var plan = spawnPlan(), t0 = performance.now();
-    var stopAt = t0 + 5200;
+    var stopAt = t0 + 5600;
     (function tick(now){
       while (plan.length && now - t0 >= plan[0].t){
         var b = plan.shift();
