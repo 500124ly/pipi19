@@ -566,6 +566,20 @@
     *{animation:none!important;transition:none!important;}
     .reveal{opacity:1;transform:none;}
   }
+  /* ===== 365 天烟花 ===== */
+  .fw{position:fixed;inset:0;z-index:96;pointer-events:none;opacity:0;transition:opacity .9s ease;}
+  .fw.on{opacity:1;}
+  .fw canvas{display:block;width:100%;height:100%;}
+  .fw-tip{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);
+    text-align:center;opacity:0;transition:opacity 1s ease .3s;}
+  .fw.on .fw-tip{opacity:1;}
+  .fw-tip .n{font-family:var(--round);font-size:clamp(52px,17vw,96px);line-height:1;
+    color:#fff;letter-spacing:.04em;
+    text-shadow:0 0 18px rgba(255,150,190,.9),0 0 46px rgba(255,110,150,.75),0 6px 0 rgba(120,20,60,.35);}
+  .fw-tip .n b{font-weight:400;font-size:.5em;vertical-align:.22em;}
+  .fw-tip .t{margin-top:14px;font-family:var(--serif);font-size:clamp(13px,3.9vw,17px);
+    color:#ffe6f0;letter-spacing:.16em;text-shadow:0 2px 12px rgba(255,120,160,.7);}
+
 </style>
 </head>
 <body>
@@ -1527,5 +1541,141 @@
     }, 60000);
   })();
 </script>
+<!-- ===== 365 天烟花 ===== -->
+<div class="fw" id="fw" aria-hidden="true">
+  <canvas id="fwCanvas"></canvas>
+  <div class="fw-tip" id="fwTip">
+    <div class="n"><b>火花满</b>365<b>天</b></div>
+    <div class="t">整整一年了 · 烟花给你 ♡</div>
+  </div>
+</div>
+
+<script>
+/* ===== 365 天烟花：到日子自动放，点火花可以再放一次 ===== */
+(function(){
+  var fw = document.getElementById('fw');
+  var cv = document.getElementById('fwCanvas');
+  var tipEl = document.getElementById('fwTip');
+  if (!fw || !cv) return;
+  var ctx = cv.getContext('2d');
+  var W = 0, H = 0, DPR = 1, parts = [], raf = null, busy = false, timer = null;
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  var START = new Date(2026, 5, 14); // 2026-06-14 = 第 1 天
+  function dayIndex(){
+    var n = new Date();
+    var a = Date.UTC(START.getFullYear(), START.getMonth(), START.getDate());
+    var b = Date.UTC(n.getFullYear(), n.getMonth(), n.getDate());
+    return Math.floor((b - a) / 86400000) + 1;
+  }
+
+  function fit(){
+    DPR = Math.min(2, window.devicePixelRatio || 1);
+    W = window.innerWidth; H = window.innerHeight;
+    cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  }
+  window.addEventListener('resize', function(){ if (busy) fit(); });
+
+  var COLORS = ['#ff85ab','#ffd166','#fff3f8','#ff6b8a','#ffb3cb','#ffe3b0','#c9a7ff'];
+  function burst(x, y, scale){
+    var base = COLORS[(Math.random() * COLORS.length) | 0];
+    var n = Math.round(64 * scale);
+    for (var i = 0; i < n; i++){
+      var a = Math.PI * 2 * i / n + Math.random() * 0.09;
+      var sp = (1.5 + Math.random() * 3.8) * scale;
+      parts.push({
+        x: x, y: y,
+        vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
+        life: 1, decay: 0.008 + Math.random() * 0.013,
+        color: Math.random() < 0.72 ? base : COLORS[(Math.random() * COLORS.length) | 0],
+        size: (1.1 + Math.random() * 1.9) * (scale > 1.2 ? 1.25 : 1)
+      });
+    }
+  }
+
+  function frame(){
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = 'rgba(18,8,16,.22)';
+    ctx.fillRect(0, 0, W, H);
+    ctx.globalCompositeOperation = 'lighter';
+    for (var i = parts.length - 1; i >= 0; i--){
+      var p = parts[i];
+      p.vy += 0.035; p.vx *= 0.986; p.vy *= 0.986;
+      p.x += p.vx; p.y += p.vy;
+      p.life -= p.decay;
+      if (p.life <= 0){ parts.splice(i, 1); continue; }
+      ctx.globalAlpha = Math.max(0, p.life);
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size, 0, 6.2832);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    raf = requestAnimationFrame(frame);
+  }
+
+  function spawnPlan(){
+    var plan = [], i;
+    for (i = 0; i < 6; i++){
+      plan.push({
+        t: 300 + i * 620,
+        x: (0.16 + Math.random() * 0.68) * W,
+        y: (0.14 + Math.random() * 0.34) * H,
+        s: 0.9 + Math.random() * 0.5
+      });
+    }
+    plan.push({t: 300 + 6 * 620 + 200, x: W * 0.5, y: H * 0.34, s: 1.7}); // 最后一发大的
+    return plan;
+  }
+
+  function play(){
+    if (busy || reduce) return;
+    busy = true; parts = [];
+    fit();
+    ctx.clearRect(0, 0, W, H);
+    fw.style.opacity = '';
+    fw.classList.add('on');
+    var plan = spawnPlan(), t0 = performance.now();
+    var stopAt = t0 + 5200;
+    (function tick(now){
+      while (plan.length && now - t0 >= plan[0].t){
+        var b = plan.shift();
+        burst(b.x, b.y, b.s);
+      }
+      if (now < stopAt) timer = setTimeout(function(){ tick(performance.now()); }, 60);
+      else { timer = setTimeout(end, 1200); }
+    })(t0);
+    cancelAnimationFrame(raf);
+    raf = requestAnimationFrame(frame);
+  }
+
+  function end(){
+    fw.style.opacity = '0';
+    setTimeout(function(){
+      fw.classList.remove('on');
+      fw.style.opacity = '';
+      cancelAnimationFrame(raf); raf = null;
+      parts = []; busy = false;
+    }, 950);
+  }
+
+  window.sparkFireworks = play; // 便于调试/手动触发
+
+  // 到 365 天自动放一次（同一标签页只自动放一次）
+  var seen = false;
+  try { seen = sessionStorage.getItem('spark365') === '1'; } catch(e){}
+  if (dayIndex() >= 365 && !seen){
+    try { sessionStorage.setItem('spark365', '1'); } catch(e){}
+    setTimeout(play, 900);
+  }
+
+  // 点火花卡片，任何时候都能再看一次
+  var sparkBox = document.getElementById('spark');
+  if (sparkBox) sparkBox.addEventListener('click', play);
+})();
+</script>
+
 </body>
 </html>
